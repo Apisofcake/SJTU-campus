@@ -90,10 +90,17 @@ function picker(p, g, x = 0, y = 0, z = 0, rot = 0) {
 for (let [i, p] of landmarks.entries()) {
   p.i = i;
   if (p.b) {
+    const roofVertices = fittedRoofs.get(p.b.id);
     let g = new T.ExtrudeGeometry(outline(p.b.r), {
-      depth: p.b.height + 0.6,
+      depth: p.b.height + (roofVertices ? 0.02 : 0.6),
       bevelEnabled: false,
     }).rotateX(-Math.PI / 2);
+    if (roofVertices) {
+      const vertices = [...g.attributes.position.array, ...roofVertices];
+      g.dispose();
+      g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    }
     p.target = picker(p, g);
     if (p.b.id === 252) picker(p, new T.BoxGeometry(17, 66, 17), 501, 33, -114);
   }

@@ -14,6 +14,7 @@
 
 ## 校园事实与建筑参考
 
+- [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)：用于目视核对东15–19、东31–33宿舍屋顶的分段形式；坡度、尺寸为示意，未嵌入影像。
 - [上海交通大学校园电子地图](https://map.sjtu.edu.cn/)：校门、楼名、宿舍编号与相对位置。
 - [交大 BCMI 校园图](https://bcmi.sjtu.edu.cn/dragon-star/map.html)：校园地标布局。
 - [“拖鞋门”的前世今生](https://news.sjtu.edu.cn/hlxy/20190221/96079.html)、[闵行校区南大门落成](https://news.sjtu.edu.cn/jdyw/20180404/1567.html)、[京宫式东大门落成](https://news.sjtu.edu.cn/jdyw/20180404/2.html)及[校门实景](https://mc.sjtu.cn/2024/09/13/architecture-notes-02-gates/)：建筑形制与尺寸参考。

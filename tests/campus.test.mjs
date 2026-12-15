@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const data = JSON.parse(read('data/campus.json'));
@@ -21,6 +22,34 @@ test('Every building has a distinct, searchable model code and valid rings', () 
     }
   }
   assert.ok(codes.size > 0);
+});
+
+test('East dorm roofs stay inside the walls and meet the deck', () => {
+  const sections = runInNewContext(read('src/dorm-roofs.js') + '\ndormRoofSections;');
+  const affected = data.b.filter((b) => sections(b).length);
+  assert.deepEqual(affected.map((b) => b.n).sort(), [
+    '东15', '东16', '东17', '东18', '东19', '东31', '东32', '东33',
+  ]);
+  for (const b of affected) {
+    const ring = b.r[0];
+    const inside = (x, z) => {
+      let crossings = 0;
+      for (let i = 1; i < ring.length; i++) {
+        const [a, c] = ring[i - 1], [u, v] = ring[i];
+        if ((c > z) !== (v > z) && x < a + ((u - a) * (z - c)) / (v - c)) crossings++;
+      }
+      return crossings % 2 === 1;
+    };
+    const roofs = sections({ ...b, height: 20 });
+    assert.ok(b.id === 39 || b.id === 44 || b.id === 47 ? roofs.length === 1 : roofs.length >= 2);
+    for (const { tiles, fascia, ridge } of roofs) {
+      assert.equal(Math.min(...fascia.map((p) => p[1])), 20, b.n);
+      assert.ok(ridge[0][1] > 20 && ridge[0][1] === ridge[1][1], b.n);
+      for (const [x, y, z] of [...tiles, ...fascia]) {
+        assert.ok(inside(x, z) && y >= 20, `${b.n}: ${x}, ${y}, ${z}`);
+      }
+    }
+  }
 });
 
 test('The offline page includes current data, controls and attribution', () => {

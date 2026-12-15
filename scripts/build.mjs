@@ -3,7 +3,7 @@ import { Script } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8').replaceAll('\r\n', '\n');
-const modules = ['terrain', 'architecture', 'gates', 'instances', 'explore'];
+const modules = ['terrain', 'dorm-roofs', 'architecture', 'gates', 'instances', 'explore'];
 const sources = modules.map((name) => read(`src/${name}.js`));
 const app = `(() => {\n${sources.join('\n')}\n})();`;
 const controls = read('vendor/OrbitControls.js')

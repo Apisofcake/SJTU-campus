@@ -88,9 +88,29 @@ function within(x, z, r) {
   }
   return yes;
 }
-for (let { id, r, height: h, x, z } of D.b) {
+const fittedRoofs = new Map();
+function buildDormRoof(id, sections) {
+  const vertices = [];
+  for (const { tiles, fascia, ridge } of sections) {
+    for (const [points, material] of [[tiles, 0xbc674e], [fascia, 0xe6ceaf]]) {
+      const color = new T.Color(material);
+      for (const vertex of points) {
+        vertices.push(...vertex);
+        roofSet.p.push(...vertex);
+        roofSet.c.push(color.r, color.g, color.b);
+      }
+    }
+    const [[x, y, z], [u, , v]] = ridge;
+    box(0xa7533b, (x + u) / 2, y, (z + v) / 2, Math.hypot(u - x, v - z), 0.16, 0.26,
+      -Math.atan2(v - z, u - x));
+  }
+  fittedRoofs.set(id, vertices);
+}
+for (const building of D.b) {
+  const { id, r, height: h, x, z } = building;
   if (id === 293 || id === 153) continue;
-  let dorm = D.b.find((b) => b.id === id).kind === '宿舍';
+  const dorm = building.kind === '宿舍';
+  const sections = dormRoofSections(building);
   let style = dorm ? choose([0, 1, 2, 6]) : choose([0, 0, 1, 1, 2, 3, 4, 6]);
   if ([65, 51, 7, 173, 149, 292, 285].includes(id)) style = 5;
   if ([250, 151, 251, 252, 156, 284, 283, 282].includes(id)) style = 4;
@@ -100,7 +120,7 @@ for (let { id, r, height: h, x, z } of D.b) {
     ? choose([0xb3745d, 0xc48c70, 0xc68168, 0xadb6b0])
     : choose([0xcac5b8, 0xd6c8b1, 0xc5bba9, 0xaaa9a0, 0xd0d1c6]);
   if ([65, 51, 7, 173, 292, 285].includes(id)) color = 0x9cb3b7;
-  roof(r, h, color);
+  roof(r, h, sections.length ? 0xb6afa1 : color);
   trim(r, h + 0.14, 0xeee5d0, 0.75, 0.75);
   trim(r, 0.85, 0xa79782, 0.5, 1.6);
   if (h > 11 && r[0].length < 42) {
@@ -115,13 +135,17 @@ for (let { id, r, height: h, x, z } of D.b) {
           [-3, 2],
         ].every(([dx, dz]) => within(xx + dx, zz + dz, r))
       ) {
+        // Preserve the seeded sequence for later buildings without piercing fitted roofs.
+        if (sections.length) break;
         box(0xa4a598, xx, h + 0.85, zz, 5, 1.7, 3);
         box(0xe5dfcc, xx, h + 1.8, zz, 5.4, 0.22, 3.4);
         break;
       }
     }
   }
-  if (dorm && r[0].length <= 7 && h > 12) {
+  if (sections.length) {
+    buildDormRoof(id, sections);
+  } else if (dorm && r[0].length <= 7 && h > 12) {
     let xs = r[0].map((p) => p[0]),
       zs = r[0].map((p) => p[1]),
       w = Math.max(...xs) - Math.min(...xs),

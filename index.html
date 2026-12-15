@@ -2379,6 +2379,64 @@ for (let [x, z, r] of trees) {
   add(rand() < 0.13 ? 'cone' : 'crown', c, x, h + 0.6, z, r, h * 0.86, r * 0.95, rand() * 6);
 }
 
+// Fractions along the long and short axes, measured from the local north-west corner.
+// Uncovered portions are flat terraces, including the setbacks on the short wings.
+const dormRoofs = {
+  东15: [[0.21, 0.52, 0.035, 0.955], [0.62, 0.94, 0.035, 0.955]],
+  东16: [[0.02, 0.21, 0.53, 0.95], [0.22, 0.45, 0.04, 0.95], [0.54, 0.90, 0.04, 0.95]],
+  东17: [[0.025, 0.27, 0.55, 0.95], [0.28, 0.57, 0.55, 0.95], [0.68, 0.95, 0.04, 0.94]],
+  东18: [[0.19, 0.51, 0.04, 0.95], [0.62, 0.94, 0.04, 0.95]],
+  东19: [[0.02, 0.14, 0.06, 0.94], [0.16, 0.48, 0.06, 0.94], [0.57, 0.87, 0.06, 0.94]],
+  东31: [[0.025, 0.75, 0.05, 0.95]],
+  东32: [[0.24, 0.96, 0.05, 0.95]],
+  东33: [[0.025, 0.65, 0.05, 0.95]],
+};
+
+function dormRoofSections(building) {
+  const layout = dormRoofs[building.n];
+  if (!layout) return [];
+  const ring = building.r[0];
+  let longest = 0, angle = 0;
+  for (let i = 1; i < ring.length; ++i) {
+    const dx = ring[i][0] - ring[i - 1][0];
+    const dz = ring[i][1] - ring[i - 1][1];
+    const length = Math.hypot(dx, dz);
+    if (length > longest) {
+      longest = length;
+      // Orient the ridge eastwards even if the longest edge runs west.
+      angle = dx < 0 ? Math.atan2(-dz, -dx) : Math.atan2(dz, dx);
+    }
+  }
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const u = ring.map(([x, z]) => x * c + z * s);
+  const v = ring.map(([x, z]) => z * c - x * s);
+  const u0 = Math.min(...u), v0 = Math.min(...v);
+  const width = Math.max(...u) - u0, depth = Math.max(...v) - v0;
+  return layout.map(([left, right, north, south]) => {
+    const point = (a, b, y) => {
+      const x = u0 + a * width, z = v0 + b * depth;
+      return [x * c - z * s, y, x * s + z * c];
+    };
+    const eave = building.height + 0.36;
+    const ridge = eave + (south - north) * depth * 0.14;
+    const end = (a) => [
+      point(a, north, building.height), point(a, north, eave),
+      point(a, (north + south) / 2, ridge),
+      point(a, south, eave), point(a, south, building.height),
+    ];
+    const west = end(left), east = end(right);
+    const tiles = [], fascia = [];
+    for (let i = 0; i < 4; i++) {
+      const face = i === 1 || i === 2 ? tiles : fascia;
+      face.push(west[i], west[i + 1], east[i], east[i], west[i + 1], east[i + 1]);
+    }
+    for (const [a, b, peak, d, e] of [west, east]) {
+      fascia.push(a, b, peak, a, peak, e, e, peak, d);
+    }
+    return { tiles, fascia, ridge: [west[2], east[2]] };
+  });
+}
+
 const wallSets = new Map(),
   roofSet = { p: [], c: [] };
 function facade(style, night) {
@@ -2469,9 +2527,29 @@ function within(x, z, r) {
   }
   return yes;
 }
-for (let { id, r, height: h, x, z } of D.b) {
+const fittedRoofs = new Map();
+function buildDormRoof(id, sections) {
+  const vertices = [];
+  for (const { tiles, fascia, ridge } of sections) {
+    for (const [points, material] of [[tiles, 0xbc674e], [fascia, 0xe6ceaf]]) {
+      const color = new T.Color(material);
+      for (const vertex of points) {
+        vertices.push(...vertex);
+        roofSet.p.push(...vertex);
+        roofSet.c.push(color.r, color.g, color.b);
+      }
+    }
+    const [[x, y, z], [u, , v]] = ridge;
+    box(0xa7533b, (x + u) / 2, y, (z + v) / 2, Math.hypot(u - x, v - z), 0.16, 0.26,
+      -Math.atan2(v - z, u - x));
+  }
+  fittedRoofs.set(id, vertices);
+}
+for (const building of D.b) {
+  const { id, r, height: h, x, z } = building;
   if (id === 293 || id === 153) continue;
-  let dorm = D.b.find((b) => b.id === id).kind === '宿舍';
+  const dorm = building.kind === '宿舍';
+  const sections = dormRoofSections(building);
   let style = dorm ? choose([0, 1, 2, 6]) : choose([0, 0, 1, 1, 2, 3, 4, 6]);
   if ([65, 51, 7, 173, 149, 292, 285].includes(id)) style = 5;
   if ([250, 151, 251, 252, 156, 284, 283, 282].includes(id)) style = 4;
@@ -2481,7 +2559,7 @@ for (let { id, r, height: h, x, z } of D.b) {
     ? choose([0xb3745d, 0xc48c70, 0xc68168, 0xadb6b0])
     : choose([0xcac5b8, 0xd6c8b1, 0xc5bba9, 0xaaa9a0, 0xd0d1c6]);
   if ([65, 51, 7, 173, 292, 285].includes(id)) color = 0x9cb3b7;
-  roof(r, h, color);
+  roof(r, h, sections.length ? 0xb6afa1 : color);
   trim(r, h + 0.14, 0xeee5d0, 0.75, 0.75);
   trim(r, 0.85, 0xa79782, 0.5, 1.6);
   if (h > 11 && r[0].length < 42) {
@@ -2496,13 +2574,17 @@ for (let { id, r, height: h, x, z } of D.b) {
           [-3, 2],
         ].every(([dx, dz]) => within(xx + dx, zz + dz, r))
       ) {
+        // Preserve the seeded sequence for later buildings without piercing fitted roofs.
+        if (sections.length) break;
         box(0xa4a598, xx, h + 0.85, zz, 5, 1.7, 3);
         box(0xe5dfcc, xx, h + 1.8, zz, 5.4, 0.22, 3.4);
         break;
       }
     }
   }
-  if (dorm && r[0].length <= 7 && h > 12) {
+  if (sections.length) {
+    buildDormRoof(id, sections);
+  } else if (dorm && r[0].length <= 7 && h > 12) {
     let xs = r[0].map((p) => p[0]),
       zs = r[0].map((p) => p[1]),
       w = Math.max(...xs) - Math.min(...xs),
@@ -3401,10 +3483,17 @@ function picker(p, g, x = 0, y = 0, z = 0, rot = 0) {
 for (let [i, p] of landmarks.entries()) {
   p.i = i;
   if (p.b) {
+    const roofVertices = fittedRoofs.get(p.b.id);
     let g = new T.ExtrudeGeometry(outline(p.b.r), {
-      depth: p.b.height + 0.6,
+      depth: p.b.height + (roofVertices ? 0.02 : 0.6),
       bevelEnabled: false,
     }).rotateX(-Math.PI / 2);
+    if (roofVertices) {
+      const vertices = [...g.attributes.position.array, ...roofVertices];
+      g.dispose();
+      g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    }
     p.target = picker(p, g);
     if (p.b.id === 252) picker(p, new T.BoxGeometry(17, 66, 17), 501, 33, -114);
   }
