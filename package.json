@@ -1,0 +1,13 @@
+{
+  "name": "sjtu-campus",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Unofficial offline 3D viewer of SJTU Minhang Campus",
+  "license": "MIT",
+  "repository": "github:Apisofcake/SJTU-campus",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --test tests/campus.test.mjs"
+  }
+}
